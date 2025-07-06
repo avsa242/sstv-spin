@@ -18,7 +18,7 @@ dat
 
 con
 
-    _clkfreq            = 180_000_000
+    _clkfreq            = 120_000_000
     _xtlfreq            = 20_000_000
 
 
@@ -34,30 +34,10 @@ con
     SD_DO               = 58
 
 
-    ' Scottie 1
-    SCOTTIE_IMG_WIDTH   = 320
-    SCOTTIE_IMG_HEIGHT  = 256
-    LEADER_FREQ         = 1900
-    LEADER_DUR          = 300_000
-    BREAK_FREQ          = 1200
-    BREAK_DUR           = 10_000
-    VIS_START_FREQ      = 1200
-    VIS_START_DUR       = 30_000
-    BIT_0_FREQ          = 1300
-    BIT_1_FREQ          = 1100
-    PARITY_EVEN_FREQ    = 1300
-    PARITY_ODD_FREQ     = 1100
-    PARITY_DUR          = 30_000
-    VIS_CODE_BIT_DUR    = 30_000
-    VIS_STOP_BIT_FREQ   = 1200
-    VIS_STOP_BIT_DUR    = 30_000
-
-    ' calibration header VIS bits: 0, 0, 1, 1, 1, 1, 0, EVEN PARITY
-
 obj
 
-    synth:  "signal.synth"
     ser:    "com.serial.terminal.ansi" | SER_BAUD=2_000_000
+    sstv:   "sstv.mode.scottie1"
     bmp:    "file.image.bmp"
     libc:   "libc"
 
@@ -65,13 +45,14 @@ obj
 var
 
     long _fs_ptr
-    byte linebuff[SCOTTIE_IMG_WIDTH*4]          ' accommodate one image line (32bpp)
+    byte linebuff[sstv.WIDTH*4]                 ' accommodate one image line (32bpp)
 
 
-pub main() | byte red[320], byte green[320], byte blue[320], ln, x, p_lb
+pub main() | ln, x, p_lb
 
     ser.start()
     ser.clear()
+
 
     cogspin(NEWCOG, cog_fetch_image_data(), @_fetch_stk)
     repeat
@@ -84,9 +65,9 @@ pub main() | byte red[320], byte green[320], byte blue[320], ln, x, p_lb
         repeat
 
     ser.printf(@"BMP is %dx%d, %dbpp\n\r", bmp.width(), bmp.height(), bmp.bpp() )
-    if (    (bmp.width() <> SCOTTIE_IMG_WIDTH) or ...
-            (bmp.height() <> SCOTTIE_IMG_HEIGHT) )
-        ser.strln(@"Warning: Image isn't the expected size (320x256)")
+    if (    (bmp.width() <> sstv.WIDTH) or ...
+            (bmp.height() <> sstv.HEIGHT) )
+        ser.printf(@"Warning: Image isn't the expected size (%dx%d)", sstv.WIDTH, sstv.HEIGHT)
 
     ' make sure we start at the bottom or the top of the image data, depending on how it's stored
     if ( bmp.row_order() == bmp.BOTTOM_UP )
@@ -95,99 +76,26 @@ pub main() | byte red[320], byte green[320], byte blue[320], ln, x, p_lb
         _fs_ptr := bmp.header.bmp.img_start
     _need_next_line := true                     ' prime the linebuffer with the first line
 
-    synth.set_io_pin(AUD_L)
-    synth.set_amplitude(AUD_VOLUME)             ' max: 32767
-    synth.sine_wave(0, AUD_RATE)                ' init to 0Hz (off)
+    ' set up the SSTV mode object
+    sstv.set_linebuffer(@linebuff)
+    sstv.set_img_params(bmp.color_profile(), bmp.bpp() )
+    sstv.init(AUD_L, AUD_VOLUME, AUD_RATE)
 
+    sstv.transmit_preamble()                    ' transmit the mode's preamble/header
 
-    ' VOX tone
-    transmit(1900, 100_000)
-    transmit(1500, 100_000)
-    transmit(1900, 100_000)
-    transmit(1500, 100_000)
-    transmit(2300, 100_000)
-    transmit(1500, 100_000)
-    transmit(2300, 100_000)
-    transmit(1500, 100_000)
-
-
-    ' calibration header
-    transmit(1900, 300_000)
-    transmit(1200, 10_000)
-    transmit(1900, 300_000)
-    transmit(1200, 30_000)
-    transmit(1300, 30_000)
-    transmit(1300, 30_000)
-    transmit(1100, 30_000)
-    transmit(1100, 30_000)
-    transmit(1100, 30_000)
-    transmit(1100, 30_000)
-    transmit(1300, 30_000)
-    transmit(1300, 30_000)
-    transmit(1200, 30_000)
-
-    ' starting sync pulse
-    transmit(1200, 9_000)
-
-    repeat ln from 0 to 255
+    repeat sstv.HEIGHT with ln
         ser.pos_xy(0, 3)
         ser.printf(@"Line %d/255 (ptr=%0x) ", ln, _fs_ptr)
 
-        ' prepare a line of data from the BMP
-        p_lb := @linebuff
-        if ( bmp.color_profile() == bmp.BGRS )
-            repeat bmp.width() with x           ' BGR
-                blue[x] := byte[p_lb++]
-                green[x] := byte[p_lb++]
-                red[x] := byte[p_lb++]
-                if ( bmp.bpp() == 32 )          ' skip the alpha channel in 32bpp BMPs
-                    p_lb++
-        else
-            repeat bmp.width() with x           ' RGB
-                red[x] := byte[p_lb++]
-                green[x] := byte[p_lb++]
-                blue[x] := byte[p_lb++]
-                if ( bmp.bpp() == 32 )          ' skip the alpha channel in 32bpp BMPs
-                    p_lb++
+        sstv.setup_line()
 
         _fs_ptr := _fs_ptr + ( bmp.bytes_per_line() * bmp.row_order() )
         _need_next_line := true                 ' tell the SD cog to prep the next image line
 
-        ' separator
-        transmit(1500, 1_500)
+        sstv.transmit_line()
 
-        ' transmit row image data: green channel
-        repeat SCOTTIE_IMG_WIDTH with x
-            ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
-            transmit(1500 + muldiv64(3_1372549, green[x], 10_000_000), 0_432)
-
-        ' separator
-        transmit(1500, 1_500)
-
-        ' transmit row image data: blue channel
-        repeat SCOTTIE_IMG_WIDTH with x
-            transmit(1500 + muldiv64(3_1372549, blue[x], 10_000_000), 0_432)
-
-        ' sync
-        transmit(1200, 9_000)
-
-        ' sync porch
-        transmit(1500, 1_500)
-
-        ' transmit row image data: red channel
-        repeat SCOTTIE_IMG_WIDTH with x
-            transmit(1500 + muldiv64(3_1372549, red[x], 10_000_000), 0_432)
-
-    waitms(2_000)
-    synth.set_freq(0)
-
-
-pub transmit(f, d)
-' Transmit tone
-'   f:  frequency
-'   d:  duration (microseconds)
-    synth.set_freq(f)
-    waitus(d)
+    sstv.terminate()
+    repeat
 
 
 var long _fetch_stk[192], _header_read, _need_next_line
@@ -213,7 +121,7 @@ pub cog_fetch_image_data() | m, f
 
     repeat
         libc.fseek(f, _fs_ptr, libc.SEEK_SET)   ' seek to the start of the image data
-        longfill(@linebuff, 0, SCOTTIE_IMG_WIDTH)
+        longfill(@linebuff, 0, sstv.WIDTH)
         libc.fread(@linebuff, bmp.bytes_per_line(), 1, f)
         repeat                                  ' wait for the main cog to tell us it needs the
         until _need_next_line                   '   next line of image data
