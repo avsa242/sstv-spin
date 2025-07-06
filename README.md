@@ -1,0 +1,43 @@
+# sstv-spin
+-----------
+
+This is a P2X8C4M64P/Propeller 2 library of Slow-scan TV (SSTV) encoders.
+
+**IMPORTANT**: This software is meant to be used with the [p2-spin-standard-library](https://github.com/avsa242/p2-spin-standard-library) (P2X8C4M64P). Please install the library first before attempting to use this code, otherwise you will be missing several files required to build the project.
+
+
+## Salient Features
+
+* Modulators: Scottie-1
+
+
+## Requirements
+
+P2/SPIN2:
+* Minimum 80MHz system clock
+* p2-spin-standard-library
+* [fileformats-spin](https://github.com/avsa242/fileformats-spin) for BMP image support
+* Line-level audio interface to a receiver
+* SSTV receiver (e.g., a PC with QSSTV)
+
+
+## Compiler Compatibility
+
+| Processor | Language | Compiler               | Backend      | Status                |
+|-----------|----------|------------------------|--------------|-----------------------|
+| P2        | SPIN2    | FlexSpin (7.3.1)       | NuCode       | FTBFS                 |
+| P2        | SPIN2    | FlexSpin (7.3.1)       | Native/PASM2 | OK                    |
+
+(other versions or toolchains not listed are __not supported__, and _may or may not_ work)
+
+
+## References
+
+* [SSTV Scottie 1 Encoder explanation](https://radio.clubs.etsit.upm.es/blog/2019-08-10-sstv-scottie1-encoder/)
+* [Formats of slow-scan TV transmission](https://www.sstv-handbook.com/download/sstv_04.pdf)
+
+
+## Limitations
+
+* BMP files are embedded in the application, so must be small enough to fit in RAM alongside the application code
+
