@@ -19,6 +19,7 @@ P2/SPIN2:
 * [fileformats-spin](https://github.com/avsa242/fileformats-spin) for BMP image support
 * Line-level audio interface to a receiver
 * SSTV receiver (e.g., a PC with QSSTV)
+* SD card with BMP file(s) on it
 
 
 ## Compiler Compatibility
@@ -39,5 +40,5 @@ P2/SPIN2:
 
 ## Limitations
 
-* BMP files are embedded in the application, so must be small enough to fit in RAM alongside the application code
+* BMP files must (currently) be 24 or 32bpp and (probably must) be created by an application that saves BMPs with a BITMAPV5HEADER type header
 
