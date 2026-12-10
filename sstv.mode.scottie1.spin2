@@ -18,6 +18,8 @@ con
     WIDTH               = 320
     HEIGHT              = 256
 
+    VIS_CODE            = $3c
+    PARITY              = BIT_0_FREQ
     LEADER_FREQ         = 1900
     LEADER_DUR          = 300_000
     BREAK_FREQ          = 1200
@@ -141,6 +143,7 @@ pub transmit_preamble()
 ' Transmit preamble/sync
     tx_vox_tone()
     tx_cal_header()
+    tx_start_sync_pulse()
 
 
 pub update_cycles_usec()
@@ -148,23 +151,26 @@ pub update_cycles_usec()
     _cycles_usec := clkfreq / 1_000_000
 
 
-pri tx_cal_header()
+pri tx_cal_header() | vt, b, bit
 ' Transmit calibration header
 
-    ' calibration header VIS bits: 0, 0, 1, 1, 1, 1, 0, EVEN PARITY
+    ' calibration header, VIS bits, parity
     tx_tone(LEADER_FREQ, LEADER_DUR)
     tx_tone(BREAK_FREQ, BREAK_DUR)
     tx_tone(LEADER_FREQ, LEADER_DUR)
+    vt := VIS_CODE
 
     tx_tone(VIS_STOP_BIT_FREQ, BIT_DUR)
-    tx_tone(BIT_0_FREQ, BIT_DUR)
-    tx_tone(BIT_0_FREQ, BIT_DUR)
-    tx_tone(BIT_1_FREQ, BIT_DUR)
-    tx_tone(BIT_1_FREQ, BIT_DUR)
-    tx_tone(BIT_1_FREQ, BIT_DUR)
-    tx_tone(BIT_1_FREQ, BIT_DUR)
-    tx_tone(BIT_0_FREQ, BIT_DUR)
-    tx_tone(PARITY_EVEN_FREQ, BIT_DUR)
+    repeat b from 0 to 6                        ' transmit each bit of the VIS code, LSB-first
+        bit := (vt & 1)
+        if ( bit )
+            bit := BIT_1_FREQ
+        else
+            bit := BIT_0_FREQ
+        tx_tone(bit, BIT_DUR)
+        vt >>= 1                                ' next bit
+
+    tx_tone(PARITY, BIT_DUR)
     tx_tone(VIS_STOP_BIT_FREQ, BIT_DUR)
 
 
