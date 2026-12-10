@@ -8,7 +8,7 @@ This is a P2X8C4M64P/Propeller 2 library of Slow-scan TV (SSTV) encoders.
 
 ## Salient Features
 
-* Modulators: Scottie-1
+* Modulators: Scottie-1 (320x256 images)
 
 
 ## Requirements
@@ -26,10 +26,16 @@ P2/SPIN2:
 
 | Processor | Language | Compiler               | Backend      | Status                |
 |-----------|----------|------------------------|--------------|-----------------------|
-| P2        | SPIN2    | FlexSpin (7.3.1)       | NuCode       | FTBFS                 |
-| P2        | SPIN2    | FlexSpin (7.3.1)       | Native/PASM2 | OK                    |
+| P2        | SPIN2    | FlexSpin (7.8.1)       | NuCode       | FTBFS                 |
+| P2        | SPIN2    | FlexSpin (7.8.1)       | Native/PASM2 | OK                    |
 
 (other versions or toolchains not listed are __not supported__, and _may or may not_ work)
+
+
+## Confirmed decoder compatibility
+
+* QSSTV
+* OnAir (slant correction may not be adequate at lower P2 sysclocks)
 
 
 ## References
