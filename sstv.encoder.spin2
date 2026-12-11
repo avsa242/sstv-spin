@@ -63,6 +63,8 @@ var
 
     word _cycles_usec
 
+    word _intensity[256]                        ' color intensity -> freq LUT
+
     byte red[MAX_IMG_WIDTH], green[MAX_IMG_WIDTH], blue[MAX_IMG_WIDTH]
 
 
@@ -105,6 +107,15 @@ pub init(AUDIO_PIN, AUDIO_VOL, AUDIO_RATE, MODE): s
             mode_cfg.height := 256
 
     mode_cfg.vis_code := mode
+    compute_color_luts()
+
+
+pub compute_color_luts() | c
+' Precompute color channel intensity to frequency/tone mappings
+
+    ' pixel intensity -> tone freq = 1500 + (3.1372549 * u8 pixel data)
+    repeat c from 0 to 255
+        _intensity[c] := 1500 + muldiv64(3_1372549, c, 10_000_000)
 
 
 pub set_img_params(cp, bpp)
@@ -158,20 +169,17 @@ pub transmit_line() | x
         tx_tone(1500, mode_cfg.color_sep_dur)
 
         repeat mode_cfg.width with x
-            ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
-            tx_tone(1500 + muldiv64(3_1372549, green[x], 10_000_000), mode_cfg.subpix_dur)
+            tx_tone(_intensity[ green[x] ], mode_cfg.subpix_dur)
 
         tx_tone(1500, mode_cfg.color_sep_dur)
 
         repeat mode_cfg.width with x
-            ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
-            tx_tone(1500 + muldiv64(3_1372549, blue[x], 10_000_000), mode_cfg.subpix_dur)
+            tx_tone(_intensity[ blue[x] ], mode_cfg.subpix_dur)
 
         tx_tone(1500, mode_cfg.color_sep_dur)
 
         repeat mode_cfg.width with x
-            ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
-            tx_tone(1500 + muldiv64(3_1372549, red[x], 10_000_000), mode_cfg.subpix_dur)
+            tx_tone(_intensity[ red[x] ], mode_cfg.subpix_dur)
 
         tx_tone(1500, mode_cfg.color_sep_dur)
     else
@@ -180,15 +188,14 @@ pub transmit_line() | x
 
         ' transmit row image data: green channel
         repeat mode_cfg.width with x
-            ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
-            tx_tone(1500 + muldiv64(3_1372549, green[x], 10_000_000), mode_cfg.subpix_dur)
+            tx_tone(_intensity[ green[x] ], mode_cfg.subpix_dur)
 
         ' separator
         tx_tone(1500, mode_cfg.color_sep_dur)
 
         ' transmit row image data: blue channel
         repeat mode_cfg.width with x
-            tx_tone(1500 + muldiv64(3_1372549, blue[x], 10_000_000), mode_cfg.subpix_dur)
+            tx_tone(_intensity[ blue[x] ], mode_cfg.subpix_dur)
 
         ' sync
         tx_tone(1200, 9_000)
@@ -198,7 +205,7 @@ pub transmit_line() | x
 
         ' transmit row image data: red channel
         repeat mode_cfg.width with x
-            tx_tone(1500 + muldiv64(3_1372549, red[x], 10_000_000), mode_cfg.subpix_dur)
+            tx_tone(_intensity[ red[x] ], mode_cfg.subpix_dur)
 
 
 pub transmit_preamble()
