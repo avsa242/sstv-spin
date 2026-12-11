@@ -21,6 +21,8 @@ con
     ' SSTV modes/VIS codes ( use with init() )
     SCOTTIE_S1          = $3c
     SCOTTIE_S2          = $38
+    MARTIN_M1           = $2c
+    MARTIN_M2           = $28
 
     PARITY              = BIT_0_FREQ
     LEADER_FREQ         = 1900
@@ -39,6 +41,7 @@ con
 
     struct mode_cfg_s(...
         word subpix_dur, ...
+        word color_sep_dur, ...
         byte vis_code)
 
 
@@ -80,10 +83,18 @@ pub init(AUDIO_PIN, AUDIO_VOL, AUDIO_RATE, MODE): s
     case mode
         SCOTTIE_S1:
             mode_cfg.subpix_dur := 0_432
-            mode_cfg.vis_code := SCOTTIE_S1
+            mode_cfg.color_sep_dur := 1_500
         SCOTTIE_S2:
             mode_cfg.subpix_dur := 0_275
-            mode_cfg.vis_code := SCOTTIE_S2
+            mode_cfg.color_sep_dur := 1_500
+        MARTIN_M1:
+            mode_cfg.subpix_dur := 0_457
+            mode_cfg.color_sep_dur := 0_572
+        MARTIN_M2:
+            mode_cfg.subpix_dur := 0_457
+            mode_cfg.color_sep_dur := 0_572
+
+    mode_cfg.vis_code := mode
 
 
 pub set_img_params(cp, bpp)
@@ -131,30 +142,51 @@ pub terminate()
 pub transmit_line() | x
 ' Transmit an image line
 
-    ' separator
-    tx_tone(1500, 1_500)
+    if ( (mode_cfg.vis_code == MARTIN_M1) or (mode_cfg.vis_code == MARTIN_M2) )
+        tx_tone(1200, 4_862)
 
-    ' transmit row image data: green channel
-    repeat WIDTH with x
-        ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
-        tx_tone(1500 + muldiv64(3_1372549, green[x], 10_000_000), mode_cfg.subpix_dur)
+        repeat WIDTH with x
+            ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
+            tx_tone(1500 + muldiv64(3_1372549, green[x], 10_000_000), mode_cfg.subpix_dur)
 
-    ' separator
-    tx_tone(1500, 1_500)
+        tx_tone(1500, mode_cfg.color_sep_dur)
 
-    ' transmit row image data: blue channel
-    repeat WIDTH with x
-        tx_tone(1500 + muldiv64(3_1372549, blue[x], 10_000_000), mode_cfg.subpix_dur)
+        repeat WIDTH with x
+            ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
+            tx_tone(1500 + muldiv64(3_1372549, blue[x], 10_000_000), mode_cfg.subpix_dur)
 
-    ' sync
-    tx_tone(1200, 9_000)
+        tx_tone(1500, mode_cfg.color_sep_dur)
 
-    ' sync porch
-    tx_tone(1500, 1_500)
+        repeat WIDTH with x
+            ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
+            tx_tone(1500 + muldiv64(3_1372549, red[x], 10_000_000), mode_cfg.subpix_dur)
 
-    ' transmit row image data: red channel
-    repeat WIDTH with x
-        tx_tone(1500 + muldiv64(3_1372549, red[x], 10_000_000), mode_cfg.subpix_dur)
+        tx_tone(1500, mode_cfg.color_sep_dur)
+    else
+        ' separator
+        tx_tone(1500, mode_cfg.color_sep_dur)
+
+        ' transmit row image data: green channel
+        repeat WIDTH with x
+            ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
+            tx_tone(1500 + muldiv64(3_1372549, green[x], 10_000_000), mode_cfg.subpix_dur)
+
+        ' separator
+        tx_tone(1500, mode_cfg.color_sep_dur)
+
+        ' transmit row image data: blue channel
+        repeat WIDTH with x
+            tx_tone(1500 + muldiv64(3_1372549, blue[x], 10_000_000), mode_cfg.subpix_dur)
+
+        ' sync
+        tx_tone(1200, 9_000)
+
+        ' sync porch
+        tx_tone(1500, 1_500)
+
+        ' transmit row image data: red channel
+        repeat WIDTH with x
+            tx_tone(1500 + muldiv64(3_1372549, red[x], 10_000_000), mode_cfg.subpix_dur)
 
 
 pub transmit_preamble()
@@ -162,7 +194,8 @@ pub transmit_preamble()
 '   md:     SSTV mode/VIS code
     tx_vox_tone()
     tx_cal_header(mode_cfg.vis_code)
-    tx_start_sync_pulse()
+    if ( (mode_cfg.vis_code == SCOTTIE_S1) or (mode_cfg.vis_code == SCOTTIE_S2) )
+        tx_start_sync_pulse()
 
 
 pub update_cycles_usec()

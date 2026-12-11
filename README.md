@@ -11,6 +11,7 @@ This is a P2X8C4M64P/Propeller 2 library of Slow-scan TV (SSTV) encoders.
 * Modulators:
     * Scottie-1 (320x256 images)
     * Scottie-2 (320x256 images)
+    * Martin-M1 (320x256 images)
 
 
 ## Requirements
