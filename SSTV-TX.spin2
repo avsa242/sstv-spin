@@ -79,7 +79,7 @@ pub main() | ln, x, p_lb
     ' set up the SSTV mode object
     sstv.set_linebuffer(@linebuff)
     sstv.set_img_params(bmp.color_profile(), bmp.bpp() )
-    sstv.init(AUD_L, AUD_VOLUME, AUD_RATE)
+    sstv.init(AUD_L, AUD_VOLUME, AUD_RATE, sstv.SCOTTIE_S1)
 
     sstv.transmit_preamble()                    ' transmit the mode's preamble/header
 

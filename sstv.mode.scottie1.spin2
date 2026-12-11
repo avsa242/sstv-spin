@@ -5,39 +5,41 @@
         * Scottie-1
     Author:         Jesse Burt
     Started:        Jul 6, 2025
-    Updated:        Dec 10, 2026
+    Updated:        Dec 11, 2026
     Copyright (c) 2026 - See end of file for terms of use.
 ---------------------------------------------------------------------------------------------------
 
     NOTE: This object requires a minimum system clock of 80MHz (image quality may be degraded)
 }
+{Spin2_v45}
 
 con
 
-    ' Scottie 1 modulator properties
     WIDTH               = 320
     HEIGHT              = 256
 
-    VIS_CODE            = $3c
+    ' SSTV modes/VIS codes ( use with init() )
+    SCOTTIE_S1          = $3c
+    SCOTTIE_S2          = $38
+
     PARITY              = BIT_0_FREQ
     LEADER_FREQ         = 1900
     LEADER_DUR          = 300_000
     BREAK_FREQ          = 1200
     BREAK_DUR           = 10_000
+    BIT_0_FREQ          = 1300
+    BIT_1_FREQ          = 1100
     BIT_DUR             = 30_000
     VIS_START_FREQ      = 1200
     VIS_START_DUR       = BIT_DUR
-    BIT_0_FREQ          = 1300
-    BIT_1_FREQ          = 1100
-    PARITY_EVEN_FREQ    = 1300
-    PARITY_ODD_FREQ     = 1100
-    PARITY_DUR          = BIT_DUR
     VIS_CODE_BIT_DUR    = BIT_DUR
     VIS_STOP_BIT_FREQ   = 1200
     VIS_STOP_BIT_DUR    = BIT_DUR
 
-    #1, FM, AM, PM
-    MODE_MODULATION     = FM
+
+    struct mode_cfg_s(...
+        word subpix_dur, ...
+        byte vis_code)
 
 
 obj
@@ -52,20 +54,36 @@ var
 
     long _color_prof, _bpp
 
+    mode_cfg_s  mode_cfg
+
     word _cycles_usec
 
     byte red[WIDTH], green[WIDTH], blue[WIDTH]
 
 
-pub init(AUDIO_PIN, AUDIO_VOL, AUDIO_RATE)
+pub init(AUDIO_PIN, AUDIO_VOL, AUDIO_RATE, MODE): s
 ' Initialize the SSTV object
 '   AUDIO_PIN:  i/o pin to transmit line-level audio to
 '   AUDIO_VOL:  volume (32767 max)
 '   AUDIO_RATE: audio playback rate in Hz (minimum approx 8000)
+'   MODE:       SSTV transmission mode
+'   Returns:    cog ID+1 of sine-wave synthesizer on success
+'               0 on failure (no more cogs available)
+
     synth.set_io_pin(AUDIO_PIN)
     synth.set_amplitude(AUDIO_VOL)              ' max: 32767
-    synth.sine_wave(0, AUDIO_RATE)              ' init freq to 0Hz (off)
+    s := synth.sine_wave(0, AUDIO_RATE)+1       ' init freq to 0Hz (off)
+    ifnot ( s )
+        return                                  ' no cogs available
+
     update_cycles_usec()
+    case mode
+        SCOTTIE_S1:
+            mode_cfg.subpix_dur := 0_432
+            mode_cfg.vis_code := SCOTTIE_S1
+        SCOTTIE_S2:
+            mode_cfg.subpix_dur := 0_275
+            mode_cfg.vis_code := SCOTTIE_S2
 
 
 pub set_img_params(cp, bpp)
@@ -119,14 +137,14 @@ pub transmit_line() | x
     ' transmit row image data: green channel
     repeat WIDTH with x
         ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
-        tx_tone(1500 + muldiv64(3_1372549, green[x], 10_000_000), 0_432)
+        tx_tone(1500 + muldiv64(3_1372549, green[x], 10_000_000), mode_cfg.subpix_dur)
 
     ' separator
     tx_tone(1500, 1_500)
 
     ' transmit row image data: blue channel
     repeat WIDTH with x
-        tx_tone(1500 + muldiv64(3_1372549, blue[x], 10_000_000), 0_432)
+        tx_tone(1500 + muldiv64(3_1372549, blue[x], 10_000_000), mode_cfg.subpix_dur)
 
     ' sync
     tx_tone(1200, 9_000)
@@ -136,13 +154,14 @@ pub transmit_line() | x
 
     ' transmit row image data: red channel
     repeat WIDTH with x
-        tx_tone(1500 + muldiv64(3_1372549, red[x], 10_000_000), 0_432)
+        tx_tone(1500 + muldiv64(3_1372549, red[x], 10_000_000), mode_cfg.subpix_dur)
 
 
 pub transmit_preamble()
 ' Transmit preamble/sync
+'   md:     SSTV mode/VIS code
     tx_vox_tone()
-    tx_cal_header()
+    tx_cal_header(mode_cfg.vis_code)
     tx_start_sync_pulse()
 
 
@@ -151,26 +170,33 @@ pub update_cycles_usec()
     _cycles_usec := clkfreq / 1_000_000
 
 
-pri tx_cal_header() | vt, b, bit
+pri tx_cal_header(md) | b, bit, pf
 ' Transmit calibration header
+'   md:     SSTV mode/VIS code
 
     ' calibration header, VIS bits, parity
     tx_tone(LEADER_FREQ, LEADER_DUR)
     tx_tone(BREAK_FREQ, BREAK_DUR)
     tx_tone(LEADER_FREQ, LEADER_DUR)
-    vt := VIS_CODE
+
+    if ( ones(md) & 1 )                         ' select parity bit based on population count
+        pf := BIT_1_FREQ
+    else
+        pf := BIT_0_FREQ
 
     tx_tone(VIS_STOP_BIT_FREQ, BIT_DUR)
+
     repeat b from 0 to 6                        ' transmit each bit of the VIS code, LSB-first
-        bit := (vt & 1)
+        bit := (md & 1)
         if ( bit )
             bit := BIT_1_FREQ
         else
             bit := BIT_0_FREQ
         tx_tone(bit, BIT_DUR)
-        vt >>= 1                                ' next bit
+        md >>= 1                                ' next bit
 
-    tx_tone(PARITY, BIT_DUR)
+    tx_tone(pf, BIT_DUR)                        ' parity bit
+
     tx_tone(VIS_STOP_BIT_FREQ, BIT_DUR)
 
 

@@ -8,7 +8,9 @@ This is a P2X8C4M64P/Propeller 2 library of Slow-scan TV (SSTV) encoders.
 
 ## Salient Features
 
-* Modulators: Scottie-1 (320x256 images)
+* Modulators:
+    * Scottie-1 (320x256 images)
+    * Scottie-2 (320x256 images)
 
 
 ## Requirements
@@ -20,6 +22,7 @@ P2/SPIN2:
 * Line-level audio interface to a receiver
 * SSTV receiver (e.g., a PC with QSSTV)
 * SD card with BMP file(s) on it
+* 1 free core/cog for the signal synthesis
 
 
 ## Compiler Compatibility
