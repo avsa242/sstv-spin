@@ -4,8 +4,8 @@
     Description:    SSTV image transmitter
     Author:         Jesse Burt
     Started:        Jul 4, 2025
-    Updated:        Jul 6, 2025
-    Copyright (c) 2025 - See end of file for terms of use.
+    Updated:        Dec 11, 2026
+    Copyright (c) 2026 - See end of file for terms of use.
 ---------------------------------------------------------------------------------------------------
 
     NOTE: This object requires a minimum system clock of 80MHz (image quality may be degraded)
@@ -18,7 +18,7 @@ dat
 
 con
 
-    _clkfreq            = 120_000_000
+    _clkfreq            = 180_000_000
     _xtlfreq            = 20_000_000
 
 
@@ -130,7 +130,7 @@ pub cog_fetch_image_data() | m, f
 
 DAT
 {
-Copyright 2025 Jesse Burt
+Copyright 2026 Jesse Burt
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
 associated documentation files (the "Software"), to deal in the Software without restriction,
