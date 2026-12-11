@@ -1,8 +1,10 @@
 {
 ---------------------------------------------------------------------------------------------------
-    Filename:       sstv.mode.scottie1.spin2
-    Description:    SSTV image transmitter/modulator
+    Filename:       sstv.encoder.spin2
+    Description:    SSTV image encoder/transmitter/modulator
         * Scottie-1
+        * Scottie-2
+        * Martin-M1
     Author:         Jesse Burt
     Started:        Jul 6, 2025
     Updated:        Dec 11, 2026
@@ -15,8 +17,7 @@
 
 con
 
-    WIDTH               = 320
-    HEIGHT              = 256
+    MAX_IMG_WIDTH       = 320
 
     ' SSTV modes/VIS codes ( use with init() )
     SCOTTIE_S1          = $3c
@@ -42,6 +43,7 @@ con
     struct mode_cfg_s(...
         word subpix_dur, ...
         word color_sep_dur, ...
+        word width, height, ...
         byte vis_code)
 
 
@@ -61,7 +63,7 @@ var
 
     word _cycles_usec
 
-    byte red[WIDTH], green[WIDTH], blue[WIDTH]
+    byte red[MAX_IMG_WIDTH], green[MAX_IMG_WIDTH], blue[MAX_IMG_WIDTH]
 
 
 pub init(AUDIO_PIN, AUDIO_VOL, AUDIO_RATE, MODE): s
@@ -84,15 +86,23 @@ pub init(AUDIO_PIN, AUDIO_VOL, AUDIO_RATE, MODE): s
         SCOTTIE_S1:
             mode_cfg.subpix_dur := 0_432
             mode_cfg.color_sep_dur := 1_500
+            mode_cfg.width := 320
+            mode_cfg.height := 256
         SCOTTIE_S2:
             mode_cfg.subpix_dur := 0_275
             mode_cfg.color_sep_dur := 1_500
+            mode_cfg.width := 320
+            mode_cfg.height := 256
         MARTIN_M1:
             mode_cfg.subpix_dur := 0_457
             mode_cfg.color_sep_dur := 0_572
+            mode_cfg.width := 320
+            mode_cfg.height := 256
         MARTIN_M2:
             mode_cfg.subpix_dur := 0_457
             mode_cfg.color_sep_dur := 0_572
+            mode_cfg.width := 160
+            mode_cfg.height := 256
 
     mode_cfg.vis_code := mode
 
@@ -116,14 +126,14 @@ pub setup_line() | p_lb, x
 ' Prepare a line of data from the image
     p_lb := _p_linebuff
     if ( _color_prof == bmp.BGRS )
-        repeat WIDTH with x                     ' BGR
+        repeat mode_cfg.width with x            ' BGR
             blue[x] := byte[p_lb++]
             green[x] := byte[p_lb++]
             red[x] := byte[p_lb++]
             if ( _bpp == 32 )                   ' skip the alpha channel in 32bpp BMPs
                 p_lb++
     else
-        repeat bmp.width() with x               ' RGB
+        repeat mode_cfg.width with x            ' RGB
             red[x] := byte[p_lb++]
             green[x] := byte[p_lb++]
             blue[x] := byte[p_lb++]
@@ -145,19 +155,21 @@ pub transmit_line() | x
     if ( (mode_cfg.vis_code == MARTIN_M1) or (mode_cfg.vis_code == MARTIN_M2) )
         tx_tone(1200, 4_862)
 
-        repeat WIDTH with x
+        tx_tone(1500, mode_cfg.color_sep_dur)
+
+        repeat mode_cfg.width with x
             ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
             tx_tone(1500 + muldiv64(3_1372549, green[x], 10_000_000), mode_cfg.subpix_dur)
 
         tx_tone(1500, mode_cfg.color_sep_dur)
 
-        repeat WIDTH with x
+        repeat mode_cfg.width with x
             ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
             tx_tone(1500 + muldiv64(3_1372549, blue[x], 10_000_000), mode_cfg.subpix_dur)
 
         tx_tone(1500, mode_cfg.color_sep_dur)
 
-        repeat WIDTH with x
+        repeat mode_cfg.width with x
             ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
             tx_tone(1500 + muldiv64(3_1372549, red[x], 10_000_000), mode_cfg.subpix_dur)
 
@@ -167,7 +179,7 @@ pub transmit_line() | x
         tx_tone(1500, mode_cfg.color_sep_dur)
 
         ' transmit row image data: green channel
-        repeat WIDTH with x
+        repeat mode_cfg.width with x
             ' pixel tone freq = 1500 + (3.1372549 * u8 pixel data)
             tx_tone(1500 + muldiv64(3_1372549, green[x], 10_000_000), mode_cfg.subpix_dur)
 
@@ -175,7 +187,7 @@ pub transmit_line() | x
         tx_tone(1500, mode_cfg.color_sep_dur)
 
         ' transmit row image data: blue channel
-        repeat WIDTH with x
+        repeat mode_cfg.width with x
             tx_tone(1500 + muldiv64(3_1372549, blue[x], 10_000_000), mode_cfg.subpix_dur)
 
         ' sync
@@ -185,7 +197,7 @@ pub transmit_line() | x
         tx_tone(1500, 1_500)
 
         ' transmit row image data: red channel
-        repeat WIDTH with x
+        repeat mode_cfg.width with x
             tx_tone(1500 + muldiv64(3_1372549, red[x], 10_000_000), mode_cfg.subpix_dur)
 
 
